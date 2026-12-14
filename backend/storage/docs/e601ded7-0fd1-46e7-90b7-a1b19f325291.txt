@@ -1,0 +1,1 @@
+Bài tập số 2: vẽ ERD cho hệ thống quản lý thư viện gồm sách, độc giả và phiếu mượn.

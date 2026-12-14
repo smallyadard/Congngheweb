@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: #f3f5f6;
+  color: #16252b;
+}
+
+.post-images .ant-image {
+  display: block;
+  width: 100%;
+}

@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum SessionType {
+  CANCEL   // báo nghỉ
+  MAKEUP   // báo bù
+}
+
+enum NotifType {
+  GENERAL
+  POST
+  COMMENT
+  CANCEL
+  MAKEUP
+}
+
+model User {
+  id               Int       @id @default(autoincrement())
+  username         String    @unique
+  password         String
+  fullName         String
+  email            String?   @unique
+  phone            String?
+  dob              DateTime?
+  address          String?
+  avatar           String?
+  role             Role
+  isActive         Boolean   @default(true)
+  facultyId        Int?
+  trainingSystemId Int?
+  createdAt        DateTime  @default(now())
+
+  faculty        Faculty?        @relation(fields: [facultyId], references: [id])
+  trainingSystem TrainingSystem? @relation(fields: [trainingSystemId], references: [id])
+  teachingClasses Class[]        @relation("TeacherClasses")
+  enrollments    Enrollment[]
+  posts          Post[]
+  comments       Comment[]
+  grades         Grade[]
+  recipients     NotificationRecipient[]
+  extra            Json?
+}
+
+model Faculty {
+  id          Int    @id @default(autoincrement())
+  code        String @unique
+  name        String
+  description String?
+  users       User[]
+  systems     FacultyTrainingSystem[]
+}
+
+model TrainingSystem {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  users User[]
+  faculties FacultyTrainingSystem[]
+}
+
+model FacultyTrainingSystem {
+  facultyId        Int
+  trainingSystemId Int
+  faculty          Faculty        @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  trainingSystem   TrainingSystem @relation(fields: [trainingSystemId], references: [id], onDelete: Cascade)
+  @@id([facultyId, trainingSystemId])
+}
+
+model Course {
+  id          Int     @id @default(autoincrement())
+  code        String  @unique
+  name        String
+  credits     Int
+  description String?
+  classes     Class[]
+}
+
+model Semester {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique   // "HK1 2026-2027"
+  startDate DateTime
+  endDate   DateTime
+  isOpen    Boolean  @default(false) // đóng/mở đăng ký
+  classes   Class[]
+}
+
+model Class {
+  id         Int    @id @default(autoincrement())
+  code       String @unique
+  courseId   Int
+  semesterId Int
+  teacherId  Int
+  capacity   Int    @default(60)
+
+  course   Course   @relation(fields: [courseId], references: [id])
+  semester Semester @relation(fields: [semesterId], references: [id])
+  teacher  User     @relation("TeacherClasses", fields: [teacherId], references: [id])
+
+  slots       ClassSlot[]
+  sessions    ClassSession[]
+  enrollments Enrollment[]
+  posts       Post[]
+  folders     Folder[]
+  documents   Document[]
+  components  GradeComponent[]
+  notifications Notification[]
+}
+
+// Lịch học hằng tuần (thứ, tiết, phòng)
+model ClassSlot {
+  id          Int    @id @default(autoincrement())
+  classId     Int
+  dayOfWeek   Int    // 2..8 (2 = Thứ hai, 8 = Chủ nhật)
+  startPeriod Int
+  endPeriod   Int
+  room        String?
+  class       Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+}
+
+// Ngày nghỉ / học bù
+model ClassSession {
+  id          Int         @id @default(autoincrement())
+  classId     Int
+  type        SessionType
+  date        DateTime
+  startPeriod Int?
+  endPeriod   Int?
+  room        String?
+  note        String?
+  class       Class       @relation(fields: [classId], references: [id], onDelete: Cascade)
+}
+
+model Enrollment {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  classId   Int
+  createdAt DateTime @default(now())
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  @@unique([studentId, classId])
+}
+
+model Post {
+  id        Int       @id @default(autoincrement())
+  classId   Int
+  authorId  Int
+  content   String
+  images    String[]
+  createdAt DateTime  @default(now())
+  class     Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id])
+  comments  Comment[]
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  authorId  Int
+  content   String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+}
+
+model Folder {
+  id        Int        @id @default(autoincrement())
+  classId   Int
+  parentId  Int?
+  name      String
+  class     Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  parent    Folder?    @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]   @relation("FolderTree")
+  documents Document[]
+}
+
+model Document {
+  id        Int      @id @default(autoincrement())
+  classId   Int
+  folderId  Int?
+  name      String
+  path      String
+  size      Int
+  mimeType  String?
+  createdAt DateTime @default(now())
+  class     Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  folder    Folder?  @relation(fields: [folderId], references: [id], onDelete: Cascade)
+}
+
+model GradeComponent {
+  id      Int     @id @default(autoincrement())
+  classId Int
+  name    String  // "Giữa kỳ", "Cuối kỳ"...
+  weight  Float   // trọng số %
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  grades  Grade[]
+}
+
+model Grade {
+  id          Int            @id @default(autoincrement())
+  componentId Int
+  studentId   Int
+  score       Float
+  component   GradeComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
+  student     User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@unique([componentId, studentId])
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  title     String
+  content   String
+  type      NotifType @default(GENERAL)
+  classId   Int?
+  createdAt DateTime  @default(now())
+  class     Class?    @relation(fields: [classId], references: [id], onDelete: SetNull)
+  recipients NotificationRecipient[]
+}
+
+model NotificationRecipient {
+  notificationId Int
+  userId         Int
+  isRead         Boolean @default(false)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([notificationId, userId])
+}
+
+enum FieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  DATE
+}
+
+model ProfileField {
+  id        Int       @id @default(autoincrement())
+  role      Role
+  key       String    // trường hệ thống: tên cột; trường tùy chỉnh: "x_" + mã ngẫu nhiên
+  label     String
+  type      FieldType @default(TEXT)
+  builtin   Boolean   @default(false)
+  visible   Boolean   @default(true)
+  editable  Boolean   @default(true)
+  required  Boolean   @default(false)
+  sortOrder Int       @default(0)
+
+  @@unique([role, key])
+}

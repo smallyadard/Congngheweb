@@ -1,0 +1,5 @@
+Bài tập tuần 1
+
+1. Dựng trang giới thiệu bản thân gồm tiêu đề, ảnh, danh sách sở thích.
+2. Làm trang hiển thị đẹp trên cả điện thoại và máy tính.
+Hạn nộp: trước buổi học tuần sau.
